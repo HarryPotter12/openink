@@ -2199,7 +2199,8 @@ fun EditorScreen(
             val chipLeft = viewOnly || position == ToolbarPosition.TOP || position == ToolbarPosition.RIGHT
             val chipTop = !viewOnly && position == ToolbarPosition.BOTTOM
             // The tool's settings bar is in the middle: in the way on narrow screens and beside the middle.
-            val options = if (optionsOpen && !viewOnly && (compactClusters || !(if (left) area.atLeft else area.atRight))) BarSpan else 0.dp
+            // At the bottom the second notebook's pill is above it.
+            val options = if (optionsOpen && !viewOnly && (compactClusters || (pane.second && chipTop) || !(if (left) area.atLeft else area.atRight))) BarSpan else 0.dp
             // With the toolbar on the handle's own side, that bar stands next to it.
             val beside = if (optionsOpen && !viewOnly && (if (left) position == ToolbarPosition.LEFT && area.atLeft else position == ToolbarPosition.RIGHT && area.atRight)) BarSpan + 6.dp else 0.dp
             FastScrollHandle(
@@ -2321,12 +2322,16 @@ fun EditorScreen(
                     .padding(start = 12.dp, bottom = chrome.bottom + 58.dp),
             )
         }
-        // What's beside: which notes, page link, add page, swap, close. Away from the page/zoom chip.
+        // What's beside: which notes, page link, add page, swap, close. Away from the page/zoom chip
+        // and the tool's settings bar, which can reach the corner.
         if (pane.second && loaded) {
             val left = position == ToolbarPosition.LEFT && !viewOnly
+            val bars = if (optionsOpen) railBarChrome else chrome
+            // An upright settings bar is wider than BarSpan.
+            val wider = if (bars.right > BarSpan) 16.dp else 0.dp
             SplitPill(
                 split, title, surface, viewOnly, narrow = with(density) { area.rect.width.toDp() } < 520.dp, beside = area.atTop && area.atBottom,
-                modifier = Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd).padding(start = 8.dp, end = 8.dp + chrome.right, bottom = 8.dp + chrome.bottom),
+                modifier = Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd).padding(start = 8.dp, end = 8.dp + bars.right + wider, bottom = 8.dp + bars.bottom),
             )
         }
         if (linkingNote != null && loaded) {

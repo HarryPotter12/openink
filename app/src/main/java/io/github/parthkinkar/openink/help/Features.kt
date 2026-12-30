@@ -63,7 +63,7 @@ object Features {
         Feature("Highlighter", Topic.WRITING, "Always lies under your writing and a PDF's text.", "marker, highlight text, text marker, fluorescent", tool(ToolId.HIGHLIGHTER)),
         Feature("Straight highlighter", Topic.WRITING, "A switch in the highlighter's settings card makes every highlight a straight line.", "level highlight, highlight straight, even marker", tool(ToolId.HIGHLIGHTER)),
         Feature("Eraser", Topic.WRITING, "Erase parts or whole strokes, in the size you pick.", "rubber, erase, delete writing, stroke eraser, partial eraser, eraser size", tool(ToolId.ERASER)),
-        Feature("Choose what the eraser removes", Topic.WRITING, "In the eraser's bar, Ink only leaves shapes, typed text and tape alone, and Highlighter only leaves everything but the highlighter. Tables, pictures and sticky notes are switched on in its settings.", "eraser filter, ink only, highlighter only, erase shape, erase text, erase table, erase picture, erase sticky note, protect", tool(ToolId.ERASER)),
+        Feature("Choose what the eraser removes", Topic.WRITING, "Tap a kind's icon in the eraser's bar to switch it on or off, or hold it for only that kind. Ink only leaves shapes, typed text and tape alone, and Highlighter only leaves everything but the highlighter. Tables, pictures and sticky notes stay until you switch them on.", "eraser filter, ink only, highlighter only, erase shape, erase text, erase table, erase picture, erase sticky note, protect", tool(ToolId.ERASER)),
         Feature("Eraser grows when moving fast", Topic.WRITING, "Rub fast for a bigger eraser.", "dynamic eraser, bigger eraser, eraser speed", set("notebooks_eraser_grows")),
         Feature("Back to the pen after erasing", Topic.WRITING, "The pen returns by itself when you lift the eraser.", "eraser switches back, auto switch, return to pen", set("notebooks_back_to_pen")),
         Feature("Scribble to erase", Topic.WRITING, "Scribble over writing with the pen to remove it.", "scratch out, gesture erase, cross out, zigzag", set("notebooks_scribble_erase")),
@@ -83,6 +83,7 @@ object Features {
 
         // ---- Selecting and editing
         Feature("Lasso", Topic.SELECT, "Circle something to move, resize, rotate, copy or delete it.", "select, selection, move writing, resize, cut, grab, rectangle select", tool(ToolId.LASSO)),
+        Feature("Choose what the lasso picks up", Topic.SELECT, "Tap a kind's icon in the lasso's bar to switch it on or off, or hold it for only that kind. Hold it again for everything.", "lasso filter, only handwriting, only highlighter, only text, only pictures, ignore", tool(ToolId.LASSO)),
         Feature("Select on touch", Topic.SELECT, "The hand in the lasso's bar: the lasso picks everything it touches, even a little.", "touch select, crossing, partly selected, select whole shape, select object", tool(ToolId.LASSO)),
         Feature("Change the colour or pen of writing", Topic.SELECT, "Circle it with the lasso, then use Colour, Thickness or Style in the bar.", "recolor, recolour, change ink color later, restyle", tool(ToolId.LASSO)),
         Feature("Rotate", Topic.SELECT, "Pick something with the lasso, then Turn → Rotate in the bar.", "turn, tilt, angle, spin", tool(ToolId.LASSO)),

@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -68,6 +69,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -846,7 +848,10 @@ private fun ToolButton(
  */
 @Composable
 internal fun ToolOptionsBar(state: ToolbarState, vertical: Boolean) = with(state) {
-    if (!ruler.on) { CurrentToolOptions(state, vertical); return@with }
+    val toolOptions: @Composable () -> Unit = {
+        BoxWithConstraints { CurrentToolOptions(state, vertical, room = if (vertical) maxHeight else maxWidth) }
+    }
+    if (!ruler.on) { toolOptions(); return@with }
     val content: @Composable () -> Unit = {
         if (rulerBar) {
             val current = ToolId.entries.firstOrNull { it.canvasTool() == tool }
@@ -860,7 +865,7 @@ internal fun ToolOptionsBar(state: ToolbarState, vertical: Boolean) = with(state
                 RulerKindIcon(ruler.kind, Oi.colors.text)
             }
             if (vertical) Spacer(Modifier.height(6.dp)) else Spacer(Modifier.width(6.dp))
-            CurrentToolOptions(state, vertical)
+            toolOptions()
         }
     }
     if (vertical) Column(horizontalAlignment = Alignment.CenterHorizontally) { content() }
@@ -900,9 +905,9 @@ private fun RulerOptions(state: ToolbarState, vertical: Boolean) = with(state) {
     }
 }
 
-/** Settings of the current tool (colours, sizes, modes), in their own bar next to the toolbar. */
+/** Settings of the current tool (colours, sizes, modes), in their own bar next to the toolbar, which can be [room] long. */
 @Composable
-private fun CurrentToolOptions(state: ToolbarState, vertical: Boolean) = with(state) {
+private fun CurrentToolOptions(state: ToolbarState, vertical: Boolean, room: Dp) = with(state) {
     // The colour wheel edits the pen colour, or the text colour for the text tool.
     var pickingColor by remember { mutableStateOf(false) }
     // The tool's settings card (⚙ at the end of the bar); closed when the tool changes.
@@ -983,8 +988,10 @@ private fun CurrentToolOptions(state: ToolbarState, vertical: Boolean) = with(st
                     }
                 }
                 Tool.ERASER -> {
+                    val places = placesInBar(room, barLength(buttons = 6, dividers = 4, listOf(segmentedLength("Partial", "Whole stroke", vertical))))
+                    val short = vertical || places == 0
                     BarSegmented(
-                        listOf(if (vertical) "Part" else "Partial", if (vertical) "Whole" else "Whole stroke"),
+                        listOf(if (short) "Part" else "Partial", if (short) "Whole" else "Whole stroke"),
                         if (eraserMode == EraserMode.PARTIAL) 0 else 1, vertical,
                     ) { onEraserMode(if (it == 0) EraserMode.PARTIAL else EraserMode.STROKE) }
                     BarDivider(vertical)
@@ -993,19 +1000,26 @@ private fun CurrentToolOptions(state: ToolbarState, vertical: Boolean) = with(st
                     BarSymChoice(Sym.InkPen, "Ink only", eraserFilter == TargetFilter.INK_ONLY, { onEraserFilter(eraserFilter.eraserMode(TargetFilter.INK_ONLY)) })
                     BarSymChoice(Sym.InkHighlighter, "Highlighter only", eraserFilter == TargetFilter.HIGHLIGHTER_ONLY, { onEraserFilter(eraserFilter.eraserMode(TargetFilter.HIGHLIGHTER_ONLY)) })
                     BarDivider(vertical)
+                    TargetIcons("Eraser", eraserFilter, onEraserFilter, TargetFilter.ERASER_DEFAULT, places)
+                    BarDivider(vertical)
                     tune("Eraser", Sym.InkEraser) {
                         EraserCardContent(eraserMode, onEraserMode, eraserSize, onEraserSize, eraserGrows, onEraserGrows, eraserBackToPen, onEraserBackToPen, eraserFilter, onEraserFilter, clearLabel, onClear)
                     }
                 }
                 Tool.LASSO -> {
+                    val paste = if (vertical) 32.dp else 44.dp + textWidth("Paste")
+                    val places = placesInBar(room, barLength(buttons = 2, dividers = 4, listOf(segmentedLength("Freehand", "Rectangle", vertical), paste)))
+                    val short = vertical || places == 0
                     BarSegmented(
-                        listOf(if (vertical) "Free" else "Freehand", if (vertical) "Rect" else "Rectangle"),
+                        listOf(if (short) "Free" else "Freehand", if (short) "Rect" else "Rectangle"),
                         if (selectMode == SelectMode.FREEHAND) 0 else 1, vertical,
                     ) { onSelectMode(if (it == 0) SelectMode.FREEHAND else SelectMode.RECTANGLE) }
                     BarDivider(vertical)
                     BarSymChoice(Sym.TouchApp, "Select on touch", lassoTouch, { onLassoTouch(!lassoTouch) })
                     BarDivider(vertical)
                     BarPill(if (vertical) null else "Paste", Sym.ContentPaste, "Paste", enabled = canPaste, onClick = onPaste)
+                    BarDivider(vertical)
+                    TargetIcons("Lasso", lassoFilter, onLassoFilter, TargetFilter.LASSO_DEFAULT, places)
                     BarDivider(vertical)
                     // The lasso card can show the clipboard history in its place.
                     var history by remember { mutableStateOf(false) }
@@ -1170,6 +1184,17 @@ private fun BarSegmented(labels: List<String>, selected: Int, vertical: Boolean,
             labels.forEachIndexed { i, l -> item(i, l) }
         }
     }
+}
+
+/** How long [BarSegmented] is with two choices. */
+@Composable
+private fun segmentedLength(first: String, second: String, vertical: Boolean): Dp =
+    if (vertical) 60.dp else 56.dp + textWidth(first) + textWidth(second)
+
+@Composable
+private fun textWidth(text: String): Dp {
+    val width = rememberTextMeasurer().measure(text, BarTextStrong).size.width
+    return with(LocalDensity.current) { width.toDp() }
 }
 
 /** The pen's line style: "— Solid" pill (just the sample in a vertical bar); tap for the four styles. */

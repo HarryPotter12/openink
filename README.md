@@ -53,7 +53,8 @@ is about 47 MB; AI models are separate, optional downloads.
   eraser (it also erases shapes, and text word by word) that can grow while you rub fast, optional scribble-to-erase (scribble over
   writing with the pen to remove it), pen colours that adapt to dark paper, a colour wheel for any colour, and colour palettes you
   can edit (the pencil beside the colours: remove, add or replace them). You choose what the eraser removes, such as
-  ink only or only the highlighter; tables, pictures and sticky notes are safe until you switch them on.
+  ink only or only the highlighter; tables, pictures and sticky notes are safe until you switch them on. Its bar has an
+  icon for each kind: tap to switch it on or off, hold for only that kind.
   Each tool's settings sit in a fold-away bar, so the toolbar stays short; two quick taps on a
   tool open all of them
 - **Four pens**: ballpoint, fountain (pressure and speed shape the line), calligraphy (a flat nib whose
@@ -79,7 +80,7 @@ is about 47 MB; AI models are separate, optional downloads.
   background
 - **Lasso** (freehand or rectangle; with **Select on touch** it picks everything it so much as touches): move, resize, rotate (with a live slider), flip horizontally or
   vertically (typed text stays readable), duplicate, recolour, change thickness, pen or line style
-  (dashed, dotted), copy, cut, paste, delete, screenshot. It can pick only some kinds of things, such as only handwriting. A short bar beside what you picked, with similar actions grouped in small menus
+  (dashed, dotted), copy, cut, paste, delete, screenshot. It can pick only some kinds of things, such as only handwriting, with the same icons in its bar. A short bar beside what you picked, with similar actions grouped in small menus
 - **Tidy up handwriting**: lasso your writing and pick Writing → Tidy up. Sloping lines become level, words get
   about the same size and even gaps, and lines sit on the paper's ruled or grid lines. A slider sets
   how much, from as you wrote it to fully tidy. Your letters keep their own shapes
