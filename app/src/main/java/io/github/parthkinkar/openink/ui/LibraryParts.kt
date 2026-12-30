@@ -268,7 +268,7 @@ internal fun NewItemCard(sym: String, label: String, modifier: Modifier, onClick
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SymIcon(sym, size = 28.dp)
+            SymIcon(sym, size = 28.dp, tint = c.primary)
             Text(label, style = OiType.Label.copy(fontSize = OiType.Count.fontSize * 1.07f), color = c.textMuted)
         }
     }
