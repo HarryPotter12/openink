@@ -98,7 +98,11 @@ object Features {
         Feature("Clear page", Topic.SELECT, "Removes everything on the page. You can undo it.", "delete everything, erase all, empty page, clean page, clear canvas", at(Spot.CLEAR)),
 
         // ---- Text, notes and pictures
-        Feature("Text box", Topic.OBJECTS, "Draw a box on the page and type.", "type, typing, keyboard, font, bigger text, font size, bold, italic, underline, write text", tool(ToolId.TEXT)),
+        Feature("Text box", Topic.OBJECTS, "Draw a box on the page and type.", "type, typing, keyboard, font, bigger text, font size, bold, italic, underline, write text, narrower, wider, wrap, resize text box", tool(ToolId.TEXT)),
+        Feature("Google Fonts", Topic.OBJECTS, "Settings → Fonts, or More fonts in the text tool's font menu: almost 2,000 free fonts, previewed with your own words before you download one.", "download font, more fonts, handwriting font, typeface, font preview, lettering, calligraphy font", set("fonts_google")),
+        Feature("Your own fonts", Topic.OBJECTS, "Settings → Fonts, or More fonts in the text tool's font menu. Add a .ttf or .otf file. Works in tables too.", "import font, custom font, install font, typeface, ttf, otf, lettering", set("fonts_file")),
+        Feature("Line, word and letter spacing", Topic.OBJECTS, "On the text tool's ⚙ card, while typing or for new text boxes.", "line height, leading, kerning, tracking, double spaced, space between lines, space between words, space between letters", tool(ToolId.TEXT)),
+        Feature("Text on the paper's lines", Topic.OBJECTS, "Text tool, ⚙ card: Snap to lines. Typed text then stands on the ruled lines, grid or dots.", "snap to grid, snap to lines, align text, baseline, ruled paper, line up", tool(ToolId.TEXT)),
         Feature("Checkboxes in text", Topic.OBJECTS, "While typing in a text box, the checklist button adds boxes to tick.", "checklist, to do in note, tick box, bullet list", tool(ToolId.TEXT)),
         Feature("Pictures", Topic.OBJECTS, "Insert from the gallery or the clipboard.", "image, photo, insert picture, gallery, camera, add image", tool(ToolId.IMAGE)),
         Feature("Crop a picture", Topic.OBJECTS, "Hold a finger on the picture, then Crop in the bar.", "cut image, trim photo, resize picture"),

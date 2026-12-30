@@ -1,6 +1,7 @@
 package io.github.parthkinkar.openink
 
 import io.github.parthkinkar.openink.audio.InkMark
+import io.github.parthkinkar.openink.canvas.OwnFonts
 import io.github.parthkinkar.openink.model.Element
 import io.github.parthkinkar.openink.model.ImageElement
 import io.github.parthkinkar.openink.model.LinkBox
@@ -48,8 +49,9 @@ class LayerElementCodecTest {
     private val objects: List<Element> = listOf(
         ImageElement("image", 80f, 90f, 120f, 100f, 30f, "photo.jpg", 2f, black, 4f, 0.75f,
             0.125f, 0.25f, 0.875f, 0.75f, mirrored = true),
-        TextElement("text", 80f, 90f, 120f, 100f, 30f, "Month notes", 14f, black, "SERIF",
-            bold = true, italic = true, underline = true, strike = true, align = "JUSTIFY", backgroundArgb = yellow),
+        TextElement("text", 80f, 90f, 120f, 100f, 30f, "Month notes", 14f, black, OwnFonts.key("a".repeat(32)),
+            bold = true, italic = true, underline = true, strike = true, align = "JUSTIFY", backgroundArgb = yellow,
+            lineSpacing = 1.5f, wordSpacing = 0.25f, letterSpacing = -0.05f, snap = true, lineHeight = 48f),
         shape,
         TapeElement("tape", 80f, 90f, 120f, 100f, 30f, yellow, TapePattern.STRIPES),
         sticky,
@@ -103,6 +105,32 @@ class LayerElementCodecTest {
         val decoded = ElementCodec.decode(encoded)
         assertEquals(layered, decoded)
         assertEquals(defaultJson, ElementCodec.encode(decoded.map { it.withLayer(NOTES_LAYER_ID) }))
+    }
+
+    @Test fun customFontAndTypographySurviveLayerReassignmentAndScaling() {
+        val text = objects.filterIsInstance<TextElement>().single()
+        val onLayer = text.withLayer(layer) as TextElement
+        val json = ElementCodec.encode(listOf(onLayer))
+        assertEquals(onLayer, ElementCodec.decode(json).single())
+
+        val legacy = JSONObject(json)
+        legacy.getJSONArray("elements").getJSONObject(0).remove("layerId")
+        assertEquals(text, ElementCodec.decode(legacy.toString()).single())
+
+        val scaled = onLayer.placed(100f, 110f, 240f, 200f, 0f) as TextElement
+        assertEquals(onLayer.copy(cx = 100f, cy = 110f, width = 240f, height = 200f, rotation = 0f,
+            lineHeight = 96f, fontSize = 28f), scaled)
+        assertEquals(scaled, ElementCodec.decode(ElementCodec.encode(listOf(scaled))).single())
+        assertEquals(text, onLayer.withLayer(NOTES_LAYER_ID))
+    }
+
+    @Test fun oldPlainTextKeepsDefaultFieldsAbsent() {
+        val legacy = """{"version":1,"elements":[{"id":"old","type":"text","cx":80,"cy":90,"w":120,"h":100,"text":"Hello","fontSize":14,"color":0}]}"""
+        val text = ElementCodec.decode(legacy).single() as TextElement
+        assertEquals(TextElement("old", 80f, 90f, 120f, 100f, 0f, "Hello", 14f, 0), text)
+        val record = JSONObject(ElementCodec.encode(listOf(text))).getJSONArray("elements").getJSONObject(0)
+        for (key in listOf("lineSpacing", "wordSpacing", "letterSpacing", "snap", "lineHeight", "layerId"))
+            assertFalse(record.has(key))
     }
 
     @Test fun invalidMetadataFallsBackWithoutLosingAnyObjectFields() {

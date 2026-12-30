@@ -76,7 +76,10 @@ is about 47 MB; AI models are separate, optional downloads.
   lines show when it lines up with something else, or is exactly as wide as high
 - **Text boxes typed right on the page**: draw a box and type (or write into it with the
   stylus), with fonts, any size, bold, italic, underline, strikethrough, alignment, colour and
-  background
+  background. Pull a side to make the box wider or narrower and the words wrap again. Set the space
+  between lines, words and letters, let the text stand on the paper's lines, grid or dots, and add
+  your own fonts (`.ttf`, `.otf`), which work in tables too. **Google Fonts** has almost 2,000 free ones: search
+  them, see your own words in each, and download the ones you like for use offline (Settings → Fonts)
 - **Lasso** (freehand or rectangle; with **Select on touch** it picks everything it so much as touches): move, resize, rotate (with a live slider), flip horizontally or
   vertically (typed text stays readable), duplicate, recolour, change thickness, pen or line style
   (dashed, dotted), copy, cut, paste, delete, screenshot. It can pick only some kinds of things, such as only handwriting. A short bar beside what you picked, with similar actions grouped in small menus
@@ -303,7 +306,7 @@ Openink works fully offline and doesn't need an account. It has no ads, and no a
 of its own.
 Google features (Drive sync, handwriting recognition) and Todoist sync are optional: off by default,
 and nothing is sent anywhere by Openink unless you turn them on. Disconnecting keeps your notes, on the device and in
-Drive. AI models (and the list of them) come from Hugging Face only when you tap Download (or Find more models), and summaries and
+Drive. AI models (and the list of them) come from Hugging Face only when you tap Download (or Find more models), fonts come from Google Fonts only when you browse them, and summaries and
 explanations are written on the tablet. Only if you add your own Claude or Gemini key and choose it is
 the text you summarise or explain sent to that company. Full details: [privacy policy](PRIVACY.md).
 

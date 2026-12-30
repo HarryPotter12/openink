@@ -50,6 +50,8 @@ import io.github.parthkinkar.openink.canvas.RulerState
 import io.github.parthkinkar.openink.canvas.TriangleAngles
 import io.github.parthkinkar.openink.model.PassageLink
 import io.github.parthkinkar.openink.model.StickyElement
+import io.github.parthkinkar.openink.canvas.OwnFonts
+import io.github.parthkinkar.openink.canvas.TextFit
 import io.github.parthkinkar.openink.canvas.TextMeasure
 import io.github.parthkinkar.openink.model.ShapeKind
 import io.github.parthkinkar.openink.model.TextElement
@@ -231,12 +233,14 @@ private object ToolMemory {
         favouritePens = FavouritePen.fromJson(o.optJSONArray("favouritePens"))
         o.optJSONObject("text")?.let { t ->
             textStyle = TextStyleChoice(
-                font = TextFont.of(t.optString("font")),
+                font = t.optString("font", TextFont.SANS.name),
                 size = t.optInt("size", DEFAULT_TEXT_SIZE),
                 bold = t.optBoolean("bold"), italic = t.optBoolean("italic"),
                 underline = t.optBoolean("underline"), strike = t.optBoolean("strike"),
                 align = t.optString("align", "LEFT"),
                 backgroundArgb = if (t.has("background")) t.getInt("background") else null,
+                lineSpacing = t.optDouble("lineSpacing", 1.0).toFloat().coerceIn(0.8f, 3f), wordSpacing = t.optDouble("wordSpacing", 0.0).toFloat().coerceIn(0f, 1f),
+                letterSpacing = t.optDouble("letterSpacing", 0.0).toFloat().coerceIn(-0.05f, 0.5f), snap = t.optBoolean("snap"),
             )
             if (t.has("color")) textColor = Color(t.getInt("color"))
         }
@@ -329,7 +333,9 @@ private object ToolMemory {
             .put("fx", ruler.fx.toDouble()).put("fy", ruler.fy.toDouble()).put("angle", ruler.angle.toDouble())
             .put("protractor", ruler.protractorDp.toDouble()).put("triangleSize", ruler.triangleDp.toDouble()))
         .put("text", JSONObject()
-            .put("font", textStyle.font.name).put("size", textStyle.size)
+            .put("font", textStyle.font).put("size", textStyle.size)
+            .put("lineSpacing", textStyle.lineSpacing.toDouble()).put("wordSpacing", textStyle.wordSpacing.toDouble())
+            .put("letterSpacing", textStyle.letterSpacing.toDouble()).put("snap", textStyle.snap)
             .put("bold", textStyle.bold).put("italic", textStyle.italic)
             .put("underline", textStyle.underline).put("strike", textStyle.strike)
             .put("align", textStyle.align)
@@ -681,6 +687,12 @@ fun EditorScreen(
     // ---- Text boxes typed right on the page ----------------------------------------------------
     val keyboard = LocalSoftwareKeyboardController.current
 
+    /** A box in document coordinates, on the paper's lines if it snaps. */
+    fun onLines(e: TextElement, tapped: Boolean = false) = TextFit.snapped(e, surface.textGuideAt(e.cx, e.cy - e.height / 2 + 1f), tapped = tapped)
+
+    /** The box that was typed in when the app went to the background (to pick a font file, for example). */
+    var typedBefore by remember { mutableStateOf<String?>(null) }
+
     /** Ends typing: saves the box (an emptied box is removed), as one undo step. */
     fun commitText() {
         val ed = textEditing ?: return
@@ -713,7 +725,8 @@ fun EditorScreen(
         val blank = textStyle.applyTo(TextElement(newId(), 0f, 0f, w, 0f, 0f, "", DEFAULT_TEXT_SIZE.toFloat(), textColor.toArgb()))
         val h = TextMeasure.height(blank)
         textValue = TextFieldValue("")
-        textEditing = TextEditing(blank.copy(cx = left + w / 2, cy = top + h / 2, height = h), null, null)
+        typedBefore = null
+        textEditing = TextEditing(onLines(blank.copy(cx = left + w / 2, cy = top + h / 2, height = h), tapped = true), null, null)
     }
 
     fun editExistingText(key: String, e: TextElement) {
@@ -723,7 +736,28 @@ fun EditorScreen(
         textColor = Color(e.colorArgb)
         textEditing = TextEditing(e.copy(cx = e.cx + ox, cy = e.cy + oy), key, e)
         surface.editingElementId = e.id
+        typedBefore = null
     }
+
+    /** A change in the text bar or card: for new boxes, and the one being typed in. */
+    fun changeTextStyle(s: TextStyleChoice) {
+        // Picking a font file closed the box: the new font is still meant for it.
+        val before = typedBefore
+        if (textEditing == null && before != null && s.font != textStyle.font && OwnFonts.idOf(s.font) != null) {
+            surface.visibleText(before)?.let { (key, e) ->
+                editExistingText(key, e)
+                textStyle = textStyle.copy(font = s.font)
+                textEditing = textEditing?.let { it.copy(element = onLines(textStyle.applyTo(it.element))) }
+                typedBefore = null
+                return
+            }
+        }
+        typedBefore = null
+        textStyle = s
+        textEditing = textEditing?.let { it.copy(element = onLines(s.applyTo(it.element))) }
+    }
+
+    LaunchedEffect(surface) { app.fonts.looks.collect { surface.fontsChanged() } }
 
     // ---- Sticky notes, typed right on the page ---------------------------------------------------
 
@@ -965,7 +999,7 @@ fun EditorScreen(
     }
     val commitTextNow by rememberUpdatedState(::commitTyping)
     // Finish typing when switching tools, going view-only, or leaving.
-    LaunchedEffect(tool, viewOnly) { if (tool != Tool.TEXT || viewOnly) commitText() }
+    LaunchedEffect(tool, viewOnly) { if (tool != Tool.TEXT || viewOnly) { commitText(); typedBefore = null } }
     LaunchedEffect(tool, viewOnly) { if (tool != Tool.STICKY || viewOnly) commitSticky() }
     LaunchedEffect(tool, viewOnly) { surface.clearTextSelection() }
     // The other notebook is in use now: what was going on here is finished.
@@ -1197,7 +1231,7 @@ fun EditorScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, session) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) { commitTextNow(); surface.landInk(); session.flush(); saveViewNow(); app.recordings.pause() }
+            if (event == Lifecycle.Event.ON_STOP) { typedBefore = textEditing?.element?.id ?: typedBefore; commitTextNow(); surface.landInk(); session.flush(); saveViewNow(); app.recordings.pause() }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
@@ -1692,7 +1726,7 @@ fun EditorScreen(
         shapeKind = shapeKind, onShapeKind = { shapeKind = it },
         shapeLineStyle = shapeLineStyle, onShapeLineStyle = { shapeLineStyle = it },
         textStyle = textStyle,
-        onTextStyle = { s -> textStyle = s; textEditing = textEditing?.let { it.copy(element = s.applyTo(it.element)) } },
+        onTextStyle = ::changeTextStyle,
         onTextChecklist = if (textEditing == null) null else ({
             val t = io.github.parthkinkar.openink.tasks.Checklist.toggle(textValue.text)
             textValue = TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length))
@@ -2259,7 +2293,10 @@ fun EditorScreen(
                 // Enter in a checklist starts the next checkbox line.
                 textValue = io.github.parthkinkar.openink.tasks.Checklist.continueOnEnter(textValue.text, v.text, v.selection.start)
                     ?.let { (t, cur) -> TextFieldValue(t, androidx.compose.ui.text.TextRange(cur)) } ?: v
-            }, viewportTick)
+            }, viewportTick) { side, width ->
+                val e = ed.element.copy(text = textValue.text)
+                textEditing = ed.copy(element = TextFit.widened(e, side, TextFit.onColumn(e, side, width, surface.textGuideAt(e.cx, e.cy - e.height / 2 + 1f))))
+            }
             // Keep it above the on-screen keyboard.
             val imeBottom = WindowInsets.ime.getBottom(density)
             LaunchedEffect(imeBottom, ed.element.id) {
