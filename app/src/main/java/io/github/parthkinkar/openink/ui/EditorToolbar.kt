@@ -614,6 +614,7 @@ internal class ToolbarState(
     val settingsAt: IntRect?,
     val shapeKind: ShapeKind, val onShapeKind: (ShapeKind) -> Unit,
     val shapeLineStyle: LineStyle, val onShapeLineStyle: (LineStyle) -> Unit,
+    val shapeFill: Int?, val onShapeFill: (Int?) -> Unit,
     val textStyle: TextStyleChoice, val onTextStyle: (TextStyleChoice) -> Unit,
     /** Checkbox lines for the text box being typed in (null when none is open). */
     val onTextChecklist: (() -> Unit)? = null, val textChecklist: Boolean = false,
@@ -1055,7 +1056,7 @@ private fun CurrentToolOptions(state: ToolbarState, vertical: Boolean, room: Dp)
                     tune("Shapes", Sym.Category) {
                         ShapesCardContent(
                             shapeKind, onShapeKind, color, night, palette, paletteId, onColor, widths.getValue(WidthKind.SHAPE), { onWidths(WidthKind.SHAPE, it) },
-                            shapeLineStyle, onShapeLineStyle,
+                            shapeLineStyle, onShapeLineStyle, shapeFill, onShapeFill,
                         )
                     }
                 }

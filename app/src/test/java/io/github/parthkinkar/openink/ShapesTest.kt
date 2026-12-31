@@ -11,6 +11,7 @@ import io.github.parthkinkar.openink.storage.ElementCodec
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -74,6 +75,15 @@ class ShapesTest {
         val box = ShapeOutlines.fit(ShapeKind.POLYLINE, listOf(ShapePoint(0f, 5f), ShapePoint(50f, 5f)))
         assertEquals(50f, box.width, 0f); assertEquals(1f, box.height, 0f); assertEquals(5f, box.cy, 0f)
         assertEquals("two points of a polygon are a line", 1, ShapeOutlines.of(ShapeKind.POLYGON, 25f, 1f, 1f, box.points).single().parts.size)
+    }
+
+    @Test fun onlyClosedShapesStartWithTheFill() {
+        val yellow = 0xFFFFF3BF.toInt()
+        for (kind in ShapeKind.entries) {
+            val closed = ShapeOutlines.of(shape(kind)).any { it.closed }
+            assertEquals("$kind", if (closed) yellow else null, ShapeOutlines.fillFor(kind, yellow))
+            assertNull("$kind", ShapeOutlines.fillFor(kind, null))
+        }
     }
 
     @Test fun savedAndReadBack() {
