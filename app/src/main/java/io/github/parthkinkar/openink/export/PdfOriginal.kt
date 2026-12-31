@@ -5,6 +5,7 @@ import android.graphics.Matrix
 import io.github.parthkinkar.openink.canvas.AssetCache
 import io.github.parthkinkar.openink.canvas.Brushes
 import io.github.parthkinkar.openink.canvas.InkOrder
+import io.github.parthkinkar.openink.canvas.LinkMarks
 import io.github.parthkinkar.openink.canvas.PagePainter
 import io.github.parthkinkar.openink.canvas.PdfPageSource
 import io.github.parthkinkar.openink.canvas.PdfTones
@@ -59,7 +60,7 @@ object PdfOriginal {
                         PdfExporter.drawPage(c, 0f, 1f, store, id, page, PdfExporter.Options(), renderer, pictures, source, linked)
                     })
                     val strokes = store.readStrokes(id, page.id)
-                    val elements = store.readPageElements(id, page.id)
+                    val elements = LinkMarks.measured(store.readPageElements(id, page.id), strokes, page.style.width)
                     val lines = page.style.template != PageTemplate.BLANK
                     val ink = if (strokes.isEmpty() && elements.isEmpty() && !lines) null else drawn(page) { c ->
                         if (lines) PagePainter.drawPageLines(c, page.style)
