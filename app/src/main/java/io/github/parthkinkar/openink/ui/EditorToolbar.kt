@@ -606,6 +606,8 @@ internal class ToolbarState(
     val lassoFilter: TargetFilter, val onLassoFilter: (TargetFilter) -> Unit,
     /** The lasso picks everything it touches. */
     val lassoTouch: Boolean, val onLassoTouch: (Boolean) -> Unit,
+    /** The lasso's next loop takes a picture. */
+    val shotMode: Boolean, val onShotMode: (Boolean) -> Unit,
     /** Two quick taps on a tool ([onToolSettings]) open its settings card; [settingsFor] is the tool until the card is there. */
     val settingsFor: ToolId?, val onSettingsShown: () -> Unit, val onToolSettings: (ToolId, IntRect?) -> Unit,
     /** Where that tool's button is in the window: its card opens right there. */
@@ -1017,6 +1019,7 @@ private fun CurrentToolOptions(state: ToolbarState, vertical: Boolean, room: Dp)
                     ) { onSelectMode(if (it == 0) SelectMode.FREEHAND else SelectMode.RECTANGLE) }
                     BarDivider(vertical)
                     BarSymChoice(Sym.TouchApp, "Select on touch", lassoTouch, { onLassoTouch(!lassoTouch) })
+                    BarSymChoice(Sym.Screenshot, "Screenshot", shotMode, { onShotMode(!shotMode) })
                     BarDivider(vertical)
                     BarPill(if (vertical) null else "Paste", Sym.ContentPaste, "Paste", enabled = canPaste, onClick = onPaste)
                     BarDivider(vertical)

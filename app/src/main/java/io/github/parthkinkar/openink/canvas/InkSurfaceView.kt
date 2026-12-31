@@ -248,6 +248,13 @@ abstract class InkSurfaceView(context: Context) : FrameLayout(context), InProgre
     var lassoFilter = TargetFilter.LASSO_DEFAULT
     /** The lasso picks everything it touches, not only what's inside it ([LassoTouch]). */
     var lassoTouch = false
+    /** The next loop of the lasso takes a picture ([onShot]) instead of picking things. */
+    var shotMode = false
+        set(value) {
+            if (value && !field) { clearSelection(); clearPrintedArea(); endShapeEdit() }
+            field = value
+        }
+    var onShot: (Shot) -> Unit = {}
     /** The lasso went around things its filter leaves out, and around nothing else. */
     var onLassoFiltered: () -> Unit = {}
     /** The editor sets it a moment after the page appears; until then the pen neither draws nor shows a dot. */
@@ -319,8 +326,9 @@ abstract class InkSurfaceView(context: Context) : FrameLayout(context), InProgre
      * Paints the paper/background for [area] (document coordinates) on a canvas that is already in
      * document coordinates at the given px-per-point scale. Used for selection screenshots; it
      * runs on a background thread, so it must only use data captured when it was created.
+     * [asSeen]: in the colours of night mode, where that's on.
      */
-    protected abstract fun backgroundPainter(area: RectF): (Canvas, Float) -> Unit
+    protected abstract fun backgroundPainter(area: RectF, asSeen: Boolean): (Canvas, Float) -> Unit
 
     /** Whether the paper (or PDF page) at a document point is dark by itself, without night mode. */
     protected open fun paperDarkAt(docX: Float, docY: Float): Boolean = NightMode.isDarkPaper(paperArgbAt(docX, docY))
@@ -2939,6 +2947,7 @@ abstract class InkSurfaceView(context: Context) : FrameLayout(context), InProgre
                     val link = if (still && !cancelled && !lassoLetsGo) linkMarkAt(event.x, event.y) ?: linkedAt(event.x, event.y) else null
                     val shape = if (still && !cancelled && link == null && TargetType.SHAPES in lassoFilter) shapeAt(toDocX(event.x), toDocY(event.y)) else null
                     when {
+                        shotMode -> endLasso()
                         link != null -> { cancelLasso(); onLinkMarkTap(link.first, link.second, event.x, event.y) }
                         shape != null -> { cancelLasso(); editShape(shape.first, shape.second.id) }
                         else -> endLasso()
@@ -4096,11 +4105,8 @@ abstract class InkSurfaceView(context: Context) : FrameLayout(context), InProgre
         (height - padTop - padBottom) / scale,
     )
 
-    /**
-     * Snapshot of the selection as a picture, rendered later on a background thread with an
-     * offscreen renderer. [includeBackground] adds the paper and its template under the ink.
-     */
-    fun selectionImageJob(includeBackground: Boolean): ((CanvasStrokeRenderer) -> Bitmap)? {
+    /** The selection, to take a picture of: just the selected things, in a rectangle or along their outline. */
+    fun selectionShot(): Shot? {
         if (selection.isEmpty()) return null
         val area = RectF(selectionBounds).apply { inset(-SHOT_PADDING, -SHOT_PADDING) }
         val strokes = selection.mapNotNull { item ->
@@ -4111,16 +4117,68 @@ abstract class InkSurfaceView(context: Context) : FrameLayout(context), InProgre
             val e = item.element ?: return@mapNotNull null
             region(item.key, create = false)?.let { Triple(e, it.originX, it.originY) }
         }
-        return imageJob(area, strokes, elements, includeBackground)
+        return Shot(area, outlineOf(strokes, elements), drawn = false, strokes, elements)
+    }
+
+    /** A line round these things, [SHOT_PADDING] away from them. */
+    private fun outlineOf(strokes: List<Triple<Stroke, Float, Float>>, elements: List<Triple<Element, Float, Float>>): FloatArray {
+        val corners = elements.map { (e, ox, oy) -> ElementGeometry.corners(e, ox, oy) }
+        var left = Float.MAX_VALUE
+        var right = -Float.MAX_VALUE
+        for (c in corners) for (i in 0 until c.size / 2) { left = minOf(left, c[i * 2]); right = maxOf(right, c[i * 2]) }
+        for ((s, ox, _) in strokes) s.shape.computeBoundingBox()?.let { left = minOf(left, it.xMin + ox); right = maxOf(right, it.xMax + ox) }
+        val out = ShotMath.Extent(left, right)
+        for (c in corners) for (i in 0 until c.size / 2) out.add(c[i * 2], c[i * 2 + 1])
+        val point = StrokeInput()
+        for ((s, ox, oy) in strokes) {
+            val half = s.brush.size / 2
+            for (i in 0 until s.inputs.size) {
+                s.inputs.populate(i, point)
+                val x = point.x + ox
+                val y = point.y + oy
+                out.add(x - half, y); out.add(x + half, y); out.add(x, y - half); out.add(x, y + half)
+            }
+        }
+        return ShotMath.outline(out.points(), SHOT_PADDING)
+    }
+
+    /** The part of the page inside a loop, with everything on it. */
+    private fun shotOf(loop: FloatArray): Shot? {
+        val area = RectF(loop[0], loop[1], loop[0], loop[1])
+        for (i in 1 until loop.size / 2) area.union(loop[i * 2], loop[i * 2 + 1])
+        if (area.width() < Shot.SMALLEST || area.height() < Shot.SMALLEST) return null
+        val strokes = ArrayList<Triple<Stroke, Float, Float>>()
+        val elements = ArrayList<Triple<Element, Float, Float>>()
+        val r = RectF()
+        for (region in regionsIn(area.left, area.top, area.right, area.bottom)) {
+            for (e in region.elements) if (RectF.intersects(ElementGeometry.bounds(e, region.originX, region.originY, r), area)) elements += Triple(e, region.originX, region.originY)
+            for (s in region.strokes) if (SelectionMath.bounds(s, region.originX, region.originY, r) && RectF.intersects(r, area)) strokes += Triple(s, region.originX, region.originY)
+        }
+        val drawn = selectMode == SelectMode.FREEHAND
+        // A rectangle has no shape of its own to cut out: then it's the outline of what is in it.
+        val outline = if (drawn || strokes.isEmpty() && elements.isEmpty()) loop else outlineOf(strokes, elements)
+        return Shot(area, outline, drawn, strokes, elements)
+    }
+
+    /**
+     * A picture of [shot], made later on a background thread with an offscreen renderer: as a
+     * rectangle or cut out along its loop ([freeform]), with the paper and its lines or see-through.
+     * It looks like the page on screen, so in night mode it's dark.
+     */
+    fun shotImage(shot: Shot, freeform: Boolean, includeBackground: Boolean): (CanvasStrokeRenderer) -> Bitmap {
+        val picture = imageJob(shot.area, shot.strokes, shot.elements, includeBackground, asSeen = true)
+        return if (freeform) { renderer -> shot.cutOut(picture(renderer)) } else picture
     }
 
     /** A picture of [area] with these things on it (each with its region's origin). */
     private fun imageJob(
         area: RectF, strokes: List<Triple<Stroke, Float, Float>>, elements: List<Triple<Element, Float, Float>>, includeBackground: Boolean,
-        maxPxPerPt: Float = 4f,
+        maxPxPerPt: Float = 4f, asSeen: Boolean = false,
     ): (CanvasStrokeRenderer) -> Bitmap {
-        val background = if (includeBackground) backgroundPainter(area) else null
-        val dark = includeBackground && paperDarkAt(area.centerX(), area.centerY())
+        val background = if (includeBackground) backgroundPainter(area, asSeen) else null
+        val night = asSeen && showsNight(area.centerX(), area.centerY())
+        val invert = nightInvertsPictures
+        val dark = night || includeBackground && paperDarkAt(area.centerX(), area.centerY())
         val pictures = assets?.blocking
         val shown = elements.map { (e, x, y) -> Triple(numbered(e), x, y) }
         return { renderer ->
@@ -4140,13 +4198,13 @@ abstract class InkSurfaceView(context: Context) : FrameLayout(context), InProgre
             background?.invoke(canvas, pxPerPt)
             for ((e, ox, oy) in shown) if (e !is TapeElement) {
                 canvas.setMatrix(Matrix(docToBitmap).apply { preTranslate(ox, oy) })
-                ElementPainter.draw(canvas, e, pictures)
+                NightMode.drawElements(canvas, listOf(e), night, invert) { ElementPainter.draw(canvas, it, pictures) }
             }
             fun ink(highlighter: Boolean) {
                 for ((stroke, ox, oy) in strokes) if (InkOrder.isHighlighter(stroke) == highlighter) {
                     val m = Matrix(docToBitmap).apply { preTranslate(ox, oy) }
                     canvas.setMatrix(m)
-                    renderer.draw(canvas, stroke, m)
+                    renderer.draw(canvas, if (night) NightMode.ink(stroke) else stroke, m)
                 }
             }
             canvas.setMatrix(docToBitmap)
@@ -4154,7 +4212,7 @@ abstract class InkSurfaceView(context: Context) : FrameLayout(context), InProgre
             ink(false)
             for ((e, ox, oy) in shown) if (e is TapeElement) {
                 canvas.setMatrix(Matrix(docToBitmap).apply { preTranslate(ox, oy) })
-                ElementPainter.draw(canvas, e, pictures)
+                NightMode.drawElements(canvas, listOf(e), night, invert) { ElementPainter.draw(canvas, it, pictures) }
             }
             bitmap
         }
@@ -4200,6 +4258,11 @@ abstract class InkSurfaceView(context: Context) : FrameLayout(context), InProgre
         lassoCount = 0
         if (n < 3) {
             redraw()
+            return
+        }
+        if (shotMode) {
+            redraw()
+            shotOf(FloatArray(n * 2) { if (it % 2 == 0) lassoXs[it / 2] else lassoYs[it / 2] })?.let(onShot)
             return
         }
         var minX = Float.MAX_VALUE; var minY = Float.MAX_VALUE

@@ -162,6 +162,8 @@ private object ToolMemory {
     var eraserFilter = TargetFilter.ERASER_START
     var lassoFilter = TargetFilter.LASSO_DEFAULT
     var lassoTouch = false
+    /** Screenshots have the paper in them. */
+    var shotBackground = true
     var stylusOnly = false
     /** A pen was used, or the user chose about fingers: "Stylus only" no longer switches itself on. */
     var penSeen = false
@@ -214,6 +216,7 @@ private object ToolMemory {
         eraserFilter = TargetFilter.savedEraser(filter("eraserFilter", TargetFilter.ERASER_DEFAULT), inkOnlyKnown = o.optBoolean("eraserInkOnly"))
         lassoFilter = filter("lassoFilter", lassoFilter) ?: lassoFilter
         lassoTouch = o.optBoolean("lassoTouch", lassoTouch)
+        shotBackground = o.optBoolean("shotBackground", shotBackground)
         stylusOnly = o.optBoolean("stylusOnly", stylusOnly)
         penSeen = o.optBoolean("penSeen", penSeen)
         selectMode = pick("selectMode", SelectMode.entries.toTypedArray(), selectMode)
@@ -307,7 +310,7 @@ private object ToolMemory {
             }
         })
         .put("eraserMode", eraserMode.name).put("eraserSize", eraserSize.name)
-        .put("eraserFilter", JSONObject(eraserFilter.toMap())).put("eraserInkOnly", true).put("lassoFilter", JSONObject(lassoFilter.toMap())).put("lassoTouch", lassoTouch)
+        .put("eraserFilter", JSONObject(eraserFilter.toMap())).put("eraserInkOnly", true).put("lassoFilter", JSONObject(lassoFilter.toMap())).put("lassoTouch", lassoTouch).put("shotBackground", shotBackground)
         .put("stylusOnly", stylusOnly).put("penSeen", penSeen).put("selectMode", selectMode.name)
         .put("tapeColor", tape.color).put("tapeThickness", tape.thickness.toDouble()).put("tapePattern", tape.pattern.name)
         .put("shapeKind", shapeKind.name).put("lineStyle", lineStyle.name).put("shapeLineStyle", shapeLineStyle.name).put("optionsOpen", optionsOpen)
@@ -357,6 +360,9 @@ class EditorTools(saved: String) {
     var eraserFilter by mutableStateOf(ToolMemory.eraserFilter)
     var lassoFilter by mutableStateOf(ToolMemory.lassoFilter)
     var lassoTouch by mutableStateOf(ToolMemory.lassoTouch)
+    var shotBackground by mutableStateOf(ToolMemory.shotBackground)
+    /** The lasso's next loop takes a picture. */
+    var shotMode by mutableStateOf(false)
     /** A tool was tapped twice: its settings card opens as soon as its bar is there. */
     var settingsFor by mutableStateOf<ToolId?>(null)
     /** Where that tool was tapped, in the window. */
@@ -498,7 +504,7 @@ fun EditorScreen(
     var nightMode by remember(notebookId) { mutableStateOf(meta?.nightMode ?: sideNotesOf?.let { app.library.state.value.notebook(it)?.nightMode } ?: false) }
     // Bumped whenever the selection (or the ink clipboard) changes.
     var selectionTick by remember { mutableIntStateOf(0) }
-    var showScreenshot by remember { mutableStateOf(false) }
+    var shot by remember { mutableStateOf<io.github.parthkinkar.openink.canvas.Shot?>(null) }
     var showConvert by remember { mutableStateOf(false) }
     // To-do list: Make task (lasso), the Tasks panel, and a task's page to show once loaded.
     var makeTaskInk by remember { mutableStateOf<List<io.github.parthkinkar.openink.ai.PlacedStroke>?>(null) }
@@ -1325,7 +1331,7 @@ fun EditorScreen(
 
     // Push toolbar choices into the canvas whenever any of them changes. (Keys make this re-run on
     // change; a plain SideEffect would miss changes made inside the toolbar's own composable scope.)
-    LaunchedEffect(surface, active, tool, colors, paneColors, settings.penPressure, widths, eraserMode, eraserSize, eraserFilter, lassoFilter, lassoTouch, settings.eraserGrows, stylusOnly, selectMode, viewOnly, shapeKind, lineStyle, shapeLineStyle, penType, nibAngle, penPressures, favouritePens, textStyle, textColor, optionsOpen, laser, sticky, ruler, tableStyle, tape) {
+    LaunchedEffect(surface, active, tool, colors, paneColors, settings.penPressure, widths, eraserMode, eraserSize, eraserFilter, lassoFilter, lassoTouch, tools.shotMode, tools.shotBackground, settings.eraserGrows, stylusOnly, selectMode, viewOnly, shapeKind, lineStyle, shapeLineStyle, penType, nibAngle, penPressures, favouritePens, textStyle, textColor, optionsOpen, laser, sticky, ruler, tableStyle, tape) {
         if (active) {
             ToolMemory.colors = colors
             ToolMemory.widths = widths
@@ -1334,6 +1340,7 @@ fun EditorScreen(
             ToolMemory.eraserFilter = eraserFilter
             ToolMemory.lassoFilter = lassoFilter
             ToolMemory.lassoTouch = lassoTouch
+            ToolMemory.shotBackground = tools.shotBackground
             ToolMemory.stylusOnly = stylusOnly
             ToolMemory.selectMode = selectMode
             ToolMemory.tape = tape
@@ -1359,6 +1366,8 @@ fun EditorScreen(
         surface.eraserFilter = eraserFilter
         surface.lassoFilter = lassoFilter
         surface.lassoTouch = lassoTouch
+        if (tool != Tool.LASSO) tools.shotMode = false
+        surface.shotMode = tools.shotMode
         surface.eraserGrows = settings.eraserGrows
         surface.stylusOnly = stylusOnly
         surface.selectMode = selectMode
@@ -1406,6 +1415,7 @@ fun EditorScreen(
     // The first time a pen comes near the page, fingers stop drawing, so a resting hand leaves no marks.
     SideEffect {
         surface.hoverDot = settings.hoverDot
+        surface.onShot = { shot = it; tools.shotMode = false }
         surface.onLassoFiltered = { Toast.makeText(context, "Nothing there that the lasso is set to pick up", Toast.LENGTH_SHORT).show() }
         surface.onPenDown = { toolHover.close(); backHover.close() }
         surface.onPenOverPage = { toolHover.pageSeen(); backHover.pageSeen() }
@@ -1734,6 +1744,10 @@ fun EditorScreen(
         eraserFilter = eraserFilter, onEraserFilter = { eraserFilter = it },
         lassoFilter = lassoFilter, onLassoFilter = { lassoFilter = it },
         lassoTouch = lassoTouch, onLassoTouch = { lassoTouch = it },
+        shotMode = tools.shotMode, onShotMode = { on ->
+            tools.shotMode = on
+            if (on) Toast.makeText(context, "Draw around what you want a picture of", Toast.LENGTH_SHORT).show()
+        },
         settingsFor = tools.settingsFor, settingsAt = tools.settingsAt, onSettingsShown = { tools.settingsFor = null },
         onToolSettings = { id, at ->
             if (id == ToolId.RULER) ruler = ruler.copy(on = true)
@@ -2012,7 +2026,7 @@ fun EditorScreen(
                     revision = selectionTick,
                     colors = palette,
                     penSpec = ::penSpec, night = nightShown,
-                    onScreenshot = { showScreenshot = true },
+                    onScreenshot = { shot = surface.selectionShot() },
                     onConvert = { showConvert = true },
                     onSummarize = { aiPanel = AiPanelSource.Lasso; tasksPanel = false; relatedPanel = false; marksPanel = false },
                     onMakeTask = { makeTaskInk = surface.selectedInk() },
@@ -2046,9 +2060,7 @@ fun EditorScreen(
             if (linkingNote != null) LinkHereBar { surface.lassoPassage()?.let(::linkWaiting) }
             else SendPrintedBar(if (canSend) ::sendSelection else null) { surface.lassoPassage()?.let { startLinkedNote(it, Tool.LASSO) } }
         }
-        if (showScreenshot) {
-            ScreenshotDialog(surface, onDismiss = { showScreenshot = false })
-        }
+        shot?.let { ScreenshotDialog(surface, it, tools.shotBackground, { on -> tools.shotBackground = on }, onDismiss = { shot = null }) }
         if (showConvert) {
             ConvertDialog(surface, onDismiss = { showConvert = false })
         }
