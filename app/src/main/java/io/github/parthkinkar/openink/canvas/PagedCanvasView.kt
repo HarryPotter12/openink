@@ -810,7 +810,7 @@ class PagedCanvasView(context: Context) : InkSurfaceView(context) {
         return if (index < 0) null else access(index)
     }
 
-    override fun backgroundPainter(area: RectF): (Canvas, Float) -> Unit {
+    override fun backgroundPainter(area: RectF, asSeen: Boolean): (Canvas, Float) -> Unit {
         // Pages under the area, captured now (the painter runs on a background thread).
         val under = pages.indices.mapNotNull { i ->
             val style = pages[i].page.style
@@ -824,6 +824,7 @@ class PagedCanvasView(context: Context) : InkSurfaceView(context) {
             val r = RectF(lefts[i], tops[i], lefts[i] + style.width, tops[i] + style.height)
             if (RectF.intersects(r, area)) pages[i].page.id else null
         }
+        val nights = pages.filter { asSeen && nightMode && !paperDark(it.page) }.mapTo(HashSet()) { it.page.id }
         val dir = assetsDir
         return { canvas, pxPerPt ->
             canvas.drawColor(desk)
@@ -834,9 +835,11 @@ class PagedCanvasView(context: Context) : InkSurfaceView(context) {
                 canvas.translate(r.left, r.top)
                 canvas.clipRect(0f, 0f, style.width, style.height)
                 val bg = pdfs[ids[k]]
-                PagePainter.drawPaper(canvas, style, background = if (bg != null && source != null) {
-                    { c -> PdfPageSource.drawBlocking(c, source, bg, style.width, style.height, pxPerPt) }
-                } else null)
+                NightMode.drawPaper(canvas, ids[k] in nights, style) { shown ->
+                    PagePainter.drawPaper(canvas, shown, background = if (bg != null && source != null) {
+                        { c -> NightMode.draw(c, shown !== style) { PdfPageSource.drawBlocking(c, source, bg, style.width, style.height, pxPerPt) } }
+                    } else null)
+                }
                 canvas.restoreToCount(save)
             }
             source?.close()
