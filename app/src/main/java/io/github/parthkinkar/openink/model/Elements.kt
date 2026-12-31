@@ -21,6 +21,25 @@ sealed class Element {
     abstract val width: Float
     abstract val height: Float
     abstract val rotation: Float
+    /** Stable membership in the notebook-wide layer registry (legacy objects belong to Notes). */
+    abstract val layerId: String
+
+    /** Same object, including id and geometry, with different layer membership. */
+    fun withLayer(id: String): Element {
+        val layer = if (isLayerId(id)) id else NOTES_LAYER_ID
+        if (layerId == layer) return this
+        return when (this) {
+            is ImageElement -> copy(layerId = layer)
+            is TextElement -> copy(layerId = layer)
+            is ShapeElement -> copy(layerId = layer)
+            is TapeElement -> copy(layerId = layer)
+            is StickyElement -> copy(layerId = layer)
+            is TableElement -> copy(layerId = layer)
+            is PdfPageElement -> copy(layerId = layer)
+            is TaskMarkElement -> copy(layerId = layer)
+            is LinkMarkElement -> copy(layerId = layer)
+        }
+    }
 
     /** Same element, new position/size/rotation. */
     abstract fun placed(cx: Float, cy: Float, width: Float, height: Float, rotation: Float): Element
@@ -49,6 +68,7 @@ data class ImageElement(
     val cropRight: Float = 1f,
     val cropBottom: Float = 1f,
     val mirrored: Boolean = false,
+    override val layerId: String = NOTES_LAYER_ID,
 ) : Element() {
     override fun placed(cx: Float, cy: Float, width: Float, height: Float, rotation: Float) =
         copy(cx = cx, cy = cy, width = width, height = height, rotation = rotation, borderWidth = borderWidth * (if (this.width > 0f) width / this.width else 1f))
@@ -88,6 +108,7 @@ data class TextElement(
     val letterSpacing: Float = 0f,
     val snap: Boolean = false,
     val lineHeight: Float = 0f,
+    override val layerId: String = NOTES_LAYER_ID,
 ) : Element() {
     override fun placed(cx: Float, cy: Float, width: Float, height: Float, rotation: Float) =
         copy(cx = cx, cy = cy, width = width, height = height, rotation = rotation, fontSize = fontSize * scaleOf(width), lineHeight = lineHeight * scaleOf(width))
@@ -133,6 +154,7 @@ data class ShapeElement(
     val byPen: Boolean = false,
     /** When the pen drew it, if that was during an audio recording (like the writing's [InkMark]). */
     val moment: InkMark? = null,
+    override val layerId: String = NOTES_LAYER_ID,
 ) : Element() {
     override fun placed(cx: Float, cy: Float, width: Float, height: Float, rotation: Float) =
         copy(
@@ -159,6 +181,7 @@ data class TapeElement(
     override val rotation: Float,
     val color: Int,
     val pattern: TapePattern,
+    override val layerId: String = NOTES_LAYER_ID,
 ) : Element() {
     val opaqueColor get() = color or 0xFF000000.toInt()
 
@@ -220,6 +243,7 @@ data class StickyElement(
     val inkBaseWidth: Float = 0f,
     /** Write on the note rather than type in its text box. */
     val writeMode: Boolean = false,
+    override val layerId: String = NOTES_LAYER_ID,
 ) : Element() {
     /** The top-left corner of the box (turned with the note). */
     fun topLeft(): Pair<Float, Float> = turned(-width / 2, -height / 2).let { (x, y) -> cx + x to cy + y }
@@ -301,6 +325,7 @@ data class TableElement(
     val textArgb: Int = 0xFF1B1B1F.toInt(),
     /** TextFont name of the table's text. */
     val font: String = "SANS",
+    override val layerId: String = NOTES_LAYER_ID,
 ) : Element() {
     val rows get() = rowHeights.size
     val cols get() = colWidths.size
@@ -327,6 +352,7 @@ data class PdfPageElement(
     override val rotation: Float,
     val asset: String,
     val pageIndex: Int,
+    override val layerId: String = NOTES_LAYER_ID,
 ) : Element() {
     override fun placed(cx: Float, cy: Float, width: Float, height: Float, rotation: Float) =
         copy(cx = cx, cy = cy, width = width, height = height, rotation = rotation)
@@ -345,6 +371,7 @@ data class TaskMarkElement(
     override val rotation: Float,
     val taskId: String,
     val markSize: Float,
+    override val layerId: String = NOTES_LAYER_ID,
 ) : Element() {
     override fun placed(cx: Float, cy: Float, width: Float, height: Float, rotation: Float) =
         copy(cx = cx, cy = cy, width = width, height = height, rotation = rotation, markSize = markSize * (if (this.width > 0f) width / this.width else 1f))
@@ -378,6 +405,7 @@ data class LinkMarkElement(
     val members: List<String> = emptyList(),
     /** How much of the box at the right isn't what was linked, where that's less than usual (at the page's edge). */
     val room: Float? = null,
+    override val layerId: String = NOTES_LAYER_ID,
 ) : Element() {
     override fun placed(cx: Float, cy: Float, width: Float, height: Float, rotation: Float): LinkMarkElement {
         val s = if (this.width > 0f) width / this.width else 1f

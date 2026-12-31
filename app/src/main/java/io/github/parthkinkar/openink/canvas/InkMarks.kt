@@ -3,6 +3,8 @@ package io.github.parthkinkar.openink.canvas
 import androidx.ink.brush.InputToolType
 import androidx.ink.strokes.Stroke
 import io.github.parthkinkar.openink.audio.InkMark
+import io.github.parthkinkar.openink.model.NOTES_LAYER_ID
+import io.github.parthkinkar.openink.model.isLayerId
 import java.util.WeakHashMap
 
 /**
@@ -45,8 +47,26 @@ object InkMarks {
         synchronized(links) { if (badgeId != null) links[stroke] = badgeId else links.remove(stroke) }
     }
 
-    /** [to] is [from] in another form: it keeps its moment, date and link. Returns [to]. */
-    fun carry(from: Stroke, to: Stroke): Stroke = to.also { set(it, of(from)); setDate(it, dateOf(from)); setLink(it, linkOf(from)) }
+    private val layers = WeakHashMap<Stroke, String>()
+
+    /** Only a non-default layer is stored beside the stroke. */
+    fun layerOf(stroke: Stroke): String = synchronized(layers) { layers[stroke] } ?: NOTES_LAYER_ID
+
+    /** Set only on a new or detached stroke: history keeps the original stroke instance. */
+    fun setLayer(stroke: Stroke, id: String?) {
+        synchronized(layers) {
+            if (id != null && id != NOTES_LAYER_ID && isLayerId(id)) layers[stroke] = id
+            else layers.remove(stroke)
+        }
+    }
+
+    /** [to] is [from] in another form: it keeps its moment, date, link and layer. Returns [to]. */
+    fun carry(from: Stroke, to: Stroke): Stroke = to.also {
+        set(it, of(from))
+        setDate(it, dateOf(from))
+        setLink(it, linkOf(from))
+        setLayer(it, layerOf(from))
+    }
 
     /** The same writing as a stroke of its own (strokes are told apart by identity). */
     fun copyOf(stroke: Stroke): Stroke = carry(stroke, Stroke(stroke.brush, stroke.inputs))

@@ -14,6 +14,8 @@ import io.github.parthkinkar.openink.model.StickyElement
 import io.github.parthkinkar.openink.model.TableCell
 import io.github.parthkinkar.openink.model.TableElement
 import io.github.parthkinkar.openink.model.TextElement
+import io.github.parthkinkar.openink.model.NOTES_LAYER_ID
+import io.github.parthkinkar.openink.model.isLayerId
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -107,6 +109,8 @@ object ElementCodec {
                 if (e.members.isNotEmpty()) put("members", JSONArray(e.members))
             }
         }
+        // Default membership needs no new JSON field; old object records keep their exact form.
+        if (e.layerId != NOTES_LAYER_ID && isLayerId(e.layerId)) o.put("layerId", e.layerId)
         return o
     }
 
@@ -123,7 +127,7 @@ object ElementCodec {
         val w = o.getDouble("w").toFloat()
         val h = o.getDouble("h").toFloat()
         val rot = o.optDouble("rot", 0.0).toFloat()
-        return when (o.optString("type")) {
+        val element: Element? = when (o.optString("type")) {
             "tape" -> {
                 if (w <= 0f || h <= 0f || !listOf(cx, cy, w, h, rot).all { it.isFinite() }) return null
                 TapeElement(
@@ -210,5 +214,8 @@ object ElementCodec {
             )
             else -> null
         }
+        // optString would coerce numbers and booleans into apparently valid IDs.
+        val layerId = o.opt("layerId") as? String ?: NOTES_LAYER_ID
+        return element?.withLayer(layerId)
     }
 }
