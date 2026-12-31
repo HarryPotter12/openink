@@ -1011,7 +1011,7 @@ private fun CurrentToolOptions(state: ToolbarState, vertical: Boolean, room: Dp)
                 }
                 Tool.LASSO -> {
                     val paste = if (vertical) 32.dp else 44.dp + textWidth("Paste")
-                    val places = placesInBar(room, barLength(buttons = 2, dividers = 4, listOf(segmentedLength("Freehand", "Rectangle", vertical), paste)))
+                    val places = placesInBar(room, barLength(buttons = 3, dividers = 4, listOf(segmentedLength("Freehand", "Rectangle", vertical), paste)))
                     val short = vertical || places == 0
                     BarSegmented(
                         listOf(if (short) "Free" else "Freehand", if (short) "Rect" else "Rectangle"),
